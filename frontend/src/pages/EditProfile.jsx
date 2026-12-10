@@ -7,6 +7,16 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { errorMessage } from '../services/api'
 
+const API_BASE = (import.meta.env.VITE_API_URL || 'https://skillbank-2.onrender.com').replace(/\/+$/, '')
+
+function resolveMediaUrl(url) {
+  if (!url) return ''
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+    return url
+  }
+  return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`
+}
+
 export default function EditProfile() {
   const { user, refresh, setUser } = useAuth()
   const toast = useToast()
@@ -111,8 +121,11 @@ export default function EditProfile() {
 
   if (!form) return <div className="card"><PageLoader /></div>
 
+  const resolvedCover = resolveMediaUrl(form.coverImage)
+  const resolvedAvatar = resolveMediaUrl(form.profilePicture)
+
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4">
+    <div className="w-full max-w-3xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="font-serif text-2xl font-bold text-ink">Edit profile</h1>
@@ -121,9 +134,9 @@ export default function EditProfile() {
         <Link to={`/u/${user.id}`} className="btn-ghost">View profile</Link>
       </div>
 
-      <form onSubmit={save} className="card overflow-hidden">
+      <form onSubmit={save} className="overflow-hidden card">
         <div className="relative h-32 bg-gradient-to-r from-sky/70 to-[#D6EEF7] sm:h-40">
-          {form.coverImage ? <img src={form.coverImage} alt="Cover" className="h-full w-full object-cover" /> : null}
+          {resolvedCover ? <img src={resolvedCover} alt="Cover" className="object-cover w-full h-full" /> : null}
           <button
             type="button"
             onClick={() => coverRef.current?.click()}
@@ -141,8 +154,8 @@ export default function EditProfile() {
           />
         </div>
         <div className="px-5 pb-5">
-          <div className="-mt-9 flex items-end gap-3">
-            <Avatar user={{ ...user, profilePicture: form.profilePicture }} size={80} ring className="!ring-4" />
+          <div className="flex items-end gap-3 -mt-9">
+            <Avatar user={{ ...user, profilePicture: resolvedAvatar }} size={80} ring className="!ring-4" />
             <input
               ref={avatarRef}
               type="file"
@@ -160,7 +173,7 @@ export default function EditProfile() {
             </button>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 mt-4 sm:grid-cols-2">
             <Field label="Full name">
               <input className="field" value={form.fullName} onChange={update('fullName')} required />
             </Field>
@@ -218,7 +231,7 @@ export default function EditProfile() {
             </div>
           </div>
 
-          <button type="submit" className="btn-primary mt-4" disabled={saving}>
+          <button type="submit" className="mt-4 btn-primary" disabled={saving}>
             {saving ? <Spinner size={15} /> : null} Save profile
           </button>
         </div>
@@ -229,7 +242,7 @@ export default function EditProfile() {
         <p className="mt-1 text-xs text-slate-500">
           Teaching skills power the skill exchange matches. Learning goals help the system find the right partner.
         </p>
-        <div className="mt-4 grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 mt-4 sm:grid-cols-2">
           <SkillEditor
             title="Skills I can teach"
             type="TEACH"
@@ -261,7 +274,7 @@ export default function EditProfile() {
 function SkillEditor({ title, skills, value, suggestions, busy, onChange, onAdd, onRemove }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p>
+      <p className="mb-2 text-xs font-semibold tracking-wide uppercase text-slate-500">{title}</p>
       <div className="flex flex-wrap gap-1.5">
         {skills.map((skill) => (
           <span key={skill.id} className="chip gap-1.5 bg-[#EEF4F7]">
@@ -278,20 +291,20 @@ function SkillEditor({ title, skills, value, suggestions, busy, onChange, onAdd,
           event.preventDefault()
           onAdd()
         }}
-        className="mt-3 flex gap-2"
+        className="flex gap-2 mt-3"
       >
         <input
           list={`skills-${title}`}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder="e.g. Python"
-          className="field py-2 text-xs"
+          className="py-2 text-xs field"
           maxLength={80}
         />
         <datalist id={`skills-${title}`}>
           {suggestions.map((name) => <option key={name} value={name} />)}
         </datalist>
-        <button type="submit" className="btn-primary h-9 w-9 shrink-0 rounded-lg px-0" disabled={busy || !value.trim()}>
+        <button type="submit" className="px-0 rounded-lg btn-primary h-9 w-9 shrink-0" disabled={busy || !value.trim()}>
           {busy ? <Spinner size={14} /> : <Plus size={16} />}
         </button>
       </form>
