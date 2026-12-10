@@ -9,7 +9,9 @@ export const tokenStore = {
 }
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '',
+  // Empty string = same origin (Vite dev proxy or a reverse proxy).
+  // In production set VITE_API_URL to the backend origin, without a trailing slash.
+  baseURL: (import.meta.env.VITE_API_URL || '').replace(/\/+$/, ''),
   timeout: 20000,
 })
 
