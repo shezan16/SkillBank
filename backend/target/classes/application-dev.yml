@@ -1,0 +1,23 @@
+# Dev profile: H2 in-memory database in MySQL mode. No MySQL server needed.
+spring:
+  datasource:
+    url: jdbc:h2:mem:skillbank;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    open-in-view: false
+
+app:
+  seed-demo: ${SEED_DEMO:true}
+  expose-reset-token: true
+  admin:
+    email: ${ADMIN_EMAIL:admin@skillbank.local}
+    password: ${ADMIN_PASSWORD:Admin@12345}
+
+logging:
+  level:
+    com.skillbank: INFO

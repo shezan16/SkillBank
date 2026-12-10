@@ -1,0 +1,27 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: skillbank
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 12MB
+  jackson:
+    default-property-inclusion: non_null
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-please-1234567890-abcdefghijklmnop}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  seed-demo: ${SEED_DEMO:false}
+  expose-reset-token: ${EXPOSE_RESET_TOKEN:false}
+  admin:
+    email: ${ADMIN_EMAIL:admin@skillbank.local}
+    password: ${ADMIN_PASSWORD:}
+    full-name: ${ADMIN_NAME:SkillBank Admin}
