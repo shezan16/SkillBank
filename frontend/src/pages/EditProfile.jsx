@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ImagePlus, Loader2, Plus, X } from 'lucide-react'
 import { Avatar, Field, PageLoader, Spinner } from '../components/ui'
+import UniversityAutocomplete from '../components/UniversityAutocomplete'
 import { profileApi, uploadApi } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -177,9 +178,12 @@ export default function EditProfile() {
             <Field label="Full name">
               <input className="field" value={form.fullName} onChange={update('fullName')} required />
             </Field>
-            <Field label="University">
-              <input className="field" value={form.university} onChange={update('university')} />
-            </Field>
+            <UniversityAutocomplete
+              label="University"
+              name="university"
+              value={form.university}
+              onChange={(university) => setForm((current) => ({ ...current, university }))}
+            />
             <Field label="Department">
               <input className="field" value={form.department} onChange={update('department')} />
             </Field>

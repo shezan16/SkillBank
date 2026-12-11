@@ -20,6 +20,7 @@ export default function Messages() {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const bottomRef = useRef(null)
+  const pollingRef = useRef(false)
 
   const loadConversations = useCallback(async () => {
     try {
@@ -32,36 +33,49 @@ export default function Messages() {
     }
   }, [toast])
 
+  // পেজ প্রথমবার খুললে একবারই conversations লোড হবে
   useEffect(() => {
     let active = true
     ;(async () => {
       const list = await loadConversations()
-      if (active) {
-        setLoading(false)
-        if (!id && list.length > 0 && window.innerWidth >= 768) {
-          navigate(`/messages/${list[0].id}`, { replace: true })
-        }
+      if (!active) return
+      setLoading(false)
+      if (!id && list.length > 0 && window.innerWidth >= 768) {
+        navigate(`/messages/${list[0].id}`, { replace: true })
       }
     })()
     return () => {
       active = false
     }
-  }, [loadConversations, id, navigate])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadConversations])
 
   const loadThread = useCallback(
     async (conversationId, quiet = false) => {
+      if (quiet && pollingRef.current) return
+      if (quiet) pollingRef.current = true
       if (!quiet) setThreadLoading(true)
+
       try {
         const { data } = await messageApi.view(conversationId)
         setView(data)
-        if (!quiet) await loadConversations()
+
+        // চ্যাট খুললে লোকাল স্টেটেই unreadCount 0 করে দেওয়া (অতিরিক্ত API কল ছাড়া)
+        setConversations((prev) =>
+          prev.map((conv) =>
+            String(conv.id) === String(conversationId)
+              ? { ...conv, unreadCount: 0 }
+              : conv
+          )
+        )
       } catch (error) {
         if (!quiet) toast.error(errorMessage(error))
       } finally {
+        if (quiet) pollingRef.current = false
         if (!quiet) setThreadLoading(false)
       }
     },
-    [loadConversations, toast],
+    [toast],
   )
 
   useEffect(() => {
@@ -70,7 +84,11 @@ export default function Messages() {
       return undefined
     }
     loadThread(id)
-    const timer = window.setInterval(() => loadThread(id, true), 12000)
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadThread(id, true)
+      }
+    }, 25000)
     return () => window.clearInterval(timer)
   }, [id, loadThread])
 
@@ -80,14 +98,63 @@ export default function Messages() {
 
   const send = async (event) => {
     event.preventDefault()
-    if (!text.trim() || !id) return
+    const content = text.trim()
+    if (!content || !id || sending) return
+
+    const tempId = `temp-${Date.now()}`
+    const nowIso = new Date().toISOString()
+    const optimisticMessage = {
+      id: tempId,
+      content,
+      mine: true,
+      createdAt: nowIso,
+      readAt: null,
+      optimistic: true,
+    }
+
+    // ১. সাথে সাথে UI-তে মেসেজ দেখানো এবং ইনপুট খালি করা
     setSending(true)
+    setText('')
+    setView((current) =>
+      current
+        ? { ...current, messages: [...(current.messages || []), optimisticMessage] }
+        : current
+    )
+
+    // ২. বাম পাশের conversation লিস্টেও লোকালি lastMessage আপডেট করা (API কল ছাড়াই)
+    setConversations((prev) => {
+      const updated = prev.map((conv) =>
+        String(conv.id) === String(id)
+          ? { ...conv, lastMessage: content, lastMessageAt: nowIso }
+          : conv
+      )
+      return updated
+    })
+
     try {
-      const { data } = await messageApi.send(id, text.trim())
-      setView((current) => ({ ...current, messages: [...(current?.messages || []), data] }))
-      setText('')
-      loadConversations()
+      const { data } = await messageApi.send(id, content)
+      // সার্ভারের আসল মেসেজ দিয়ে temp মেসেজটি রিপ্লেস করা
+      setView((current) =>
+        current
+          ? {
+              ...current,
+              messages: (current.messages || []).map((msg) =>
+                msg.id === tempId ? data : msg
+              ),
+            }
+          : current
+      )
     } catch (error) {
+      // ব্যর্থ হলে temp মেসেজ সরিয়ে আগের লেখা ফিরিয়ে আনা
+      setView((current) =>
+        current
+          ? {
+              ...current,
+              messages: (current.messages || []).filter((msg) => msg.id !== tempId),
+            }
+          : current
+      )
+      setText(content)
       toast.error(errorMessage(error))
     } finally {
       setSending(false)
@@ -99,7 +166,7 @@ export default function Messages() {
   return (
     <div className="mx-auto flex h-[calc(100vh-140px)] min-h-[520px] w-full max-w-5xl overflow-hidden rounded-2xl border border-line bg-white shadow-card">
       <aside className={`w-full shrink-0 border-r border-line md:w-[300px] ${id ? 'hidden md:block' : 'block'}`}>
-        <div className="border-b border-line px-4 py-3">
+        <div className="px-4 py-3 border-b border-line">
           <h1 className="font-serif text-lg font-bold text-ink">Messages</h1>
           <p className="text-[11px] text-slate-500">
             {conversations.length} {conversations.length === 1 ? 'conversation' : 'conversations'}
@@ -123,9 +190,9 @@ export default function Messages() {
                   }`}
                 >
                   <Avatar user={conversation.otherUser} size={38} />
-                  <div className="min-w-0 flex-1">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-ink">{conversation.otherUser.fullName}</p>
+                      <p className="text-sm font-semibold truncate text-ink">{conversation.otherUser.fullName}</p>
                       <span className="shrink-0 text-[10px] text-slate-400">
                         {conversation.lastMessageAt ? timeAgo(conversation.lastMessageAt) : ''}
                       </span>
@@ -146,20 +213,20 @@ export default function Messages() {
 
       <section className={`flex min-w-0 flex-1 flex-col ${id ? 'flex' : 'hidden md:flex'}`}>
         {!id ? (
-          <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-slate-500">
+          <div className="flex items-center justify-center flex-1 p-6 text-sm text-center text-slate-500">
             Select a conversation to read and reply.
           </div>
         ) : threadLoading ? (
           <PageLoader label="Opening conversation" />
         ) : view ? (
           <>
-            <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-              <button type="button" className="rounded p-1 text-slate-500 md:hidden" onClick={() => navigate('/messages')} aria-label="Back">
+            <header className="flex items-center gap-3 px-4 py-3 border-b border-line">
+              <button type="button" className="p-1 rounded text-slate-500 md:hidden" onClick={() => navigate('/messages')} aria-label="Back">
                 <ArrowLeft size={18} />
               </button>
               <Avatar user={view.conversation.otherUser} size={38} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-ink">{view.conversation.otherUser.fullName}</p>
+                <p className="text-sm font-bold truncate text-ink">{view.conversation.otherUser.fullName}</p>
                 <p className="truncate text-[11px] text-slate-500">
                   {[view.conversation.otherUser.department, view.conversation.otherUser.university].filter(Boolean).join(' • ')}
                 </p>
@@ -168,7 +235,7 @@ export default function Messages() {
 
             <div className="flex-1 space-y-2 overflow-y-auto bg-[#FEFCF7] px-4 py-4">
               {view.messages.length === 0 ? (
-                <p className="mt-10 text-center text-xs text-slate-500">
+                <p className="mt-10 text-xs text-center text-slate-500">
                   Say hello to {view.conversation.otherUser.fullName.split(' ')[0]}.
                 </p>
               ) : (
@@ -181,10 +248,10 @@ export default function Messages() {
                           : 'rounded-bl-md border border-line bg-white text-ink'
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                      <p className="break-words whitespace-pre-wrap">{message.content}</p>
                       <p className={`mt-1 text-right text-[9px] ${message.mine ? 'text-white/60' : 'text-slate-400'}`}>
                         {formatTime(message.createdAt)}
-                        {message.mine ? (message.readAt ? ' • Read' : ' • Sent') : ''}
+                        {message.mine ? (message.optimistic ? ' • Sending…' : message.readAt ? ' • Read' : ' • Sent') : ''}
                       </p>
                     </div>
                   </div>
@@ -193,7 +260,7 @@ export default function Messages() {
               <div ref={bottomRef} />
             </div>
 
-            <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3">
+            <form onSubmit={send} className="flex items-end gap-2 p-3 border-t border-line">
               <textarea
                 value={text}
                 onChange={(event) => setText(event.target.value)}
@@ -215,7 +282,7 @@ export default function Messages() {
             </form>
           </>
         ) : (
-          <div className="flex flex-1 items-center justify-center text-sm text-slate-500">Conversation not available.</div>
+          <div className="flex items-center justify-center flex-1 text-sm text-slate-500">Conversation not available.</div>
         )}
       </section>
     </div>

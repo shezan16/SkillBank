@@ -68,6 +68,29 @@
   @apply animate-pulse rounded-lg bg-slate-200/70;
 }
 
+.univ-panel {
+  animation: univ-in 120ms ease-out;
+  scrollbar-width: thin;
+}
+.univ-panel::-webkit-scrollbar {
+  width: 8px;
+}
+.univ-panel::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: #e8e1ce;
+}
+
+@keyframes univ-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }

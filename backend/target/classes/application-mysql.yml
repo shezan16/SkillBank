@@ -7,14 +7,18 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
+      pool-name: SkillBankHikariPool
       maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: ${DB_MIN_IDLE:2}
       connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 600000
+      keepalive-time: 120000
       initialization-fail-timeout: 60000
   jpa:
     hibernate:
       # validate = never change tables at runtime. Run db/schema-init.sql first
-      # (done automatically on startup). Set JPA_DDL_AUTO=update only for a
-      # throw-away database.
+      # or set JPA_DDL_AUTO=update only for a throw-away database.
       ddl-auto: ${JPA_DDL_AUTO:validate}
     open-in-view: false
     properties:
@@ -22,11 +26,13 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
         jdbc:
           time_zone: UTC
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
   sql:
-    # Creates missing tables from db/schema-init.sql. It never drops tables and
-    # never deletes rows, so it is safe to run on every startup.
+    # Set SQL_INIT_MODE=never once tables exist so startup stays fast and safe.
     init:
-      mode: ${SQL_INIT_MODE:always}
+      mode: ${SQL_INIT_MODE:never}
       schema-locations: classpath:db/schema-init.sql
 
 app:

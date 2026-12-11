@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Briefcase,
   CalendarDays,
@@ -16,7 +16,7 @@ import {
   UserRoundX,
 } from 'lucide-react'
 import PostCard from '../components/PostCard'
-import { Avatar, Badge, ConfirmDialog, EmptyState, ErrorState, LoadMore, PageLoader, Spinner } from '../components/ui'
+import { Avatar, Badge, ConfirmDialog, EmptyState, ErrorState, LoadMore, PageLoader, resolveMediaUrl, Spinner } from '../components/ui'
 import { messageApi, networkApi, postApi, profileApi } from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -27,6 +27,7 @@ export default function Profile() {
   const { id } = useParams()
   const { user: me } = useAuth()
   const toast = useToast()
+  const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
   const [posts, setPosts] = useState([])
   const [page, setPage] = useState(0)
@@ -74,12 +75,14 @@ export default function Profile() {
   }
 
   const connect = async () => {
+    if (busy || profile?.connectionPending) return
     setBusy(true)
+    setProfile((current) => ({ ...current, connectionPending: true }))
     try {
       await networkApi.request(Number(id))
-      setProfile((current) => ({ ...current, connectionPending: true }))
       toast.success('Connection request sent')
     } catch (err) {
+      setProfile((current) => ({ ...current, connectionPending: false }))
       toast.error(errorMessage(err))
     } finally {
       setBusy(false)
@@ -92,7 +95,11 @@ export default function Profile() {
       const overview = await networkApi.overview()
       const connection = overview.data.connections.find((item) => item.user.id === Number(id))
       if (connection) await networkApi.remove(connection.id)
-      setProfile((current) => ({ ...current, connected: false }))
+      setProfile((current) => ({
+        ...current,
+        connected: false,
+        connectionCount: Math.max(0, (current.connectionCount || 0) - 1),
+      }))
       setRemoveOpen(false)
       toast.success('Connection removed')
     } catch (err) {
@@ -103,12 +110,28 @@ export default function Profile() {
   }
 
   const toggleFollow = async () => {
+    if (busy || !profile) return
+    const prevFollowing = Boolean(profile.following)
+    const nextFollowing = !prevFollowing
     setBusy(true)
+
+    // Optimistic UI: সাথে সাথে following ও followerCount আপডেট
+    setProfile((current) => ({
+      ...current,
+      following: nextFollowing,
+      followerCount: Math.max(0, (current.followerCount || 0) + (nextFollowing ? 1 : -1)),
+    }))
+
     try {
-      if (profile.following) await networkApi.unfollow(Number(id))
+      if (prevFollowing) await networkApi.unfollow(Number(id))
       else await networkApi.follow(Number(id))
-      setProfile((current) => ({ ...current, following: !current.following }))
     } catch (err) {
+      // ব্যর্থ হলে আগের অবস্থায় ফিরিয়ে আনা
+      setProfile((current) => ({
+        ...current,
+        following: prevFollowing,
+        followerCount: Math.max(0, (current.followerCount || 0) + (prevFollowing ? 1 : -1)),
+      }))
       toast.error(errorMessage(err))
     } finally {
       setBusy(false)
@@ -116,10 +139,11 @@ export default function Profile() {
   }
 
   const message = async () => {
+    if (busy) return
     setBusy(true)
     try {
       const { data } = await messageApi.start(Number(id))
-      window.location.assign(`/messages/${data.id}`)
+      navigate(`/messages/${data.id}`)
     } catch (err) {
       toast.error(errorMessage(err))
       setBusy(false)
@@ -141,16 +165,18 @@ export default function Profile() {
     )
   }
 
+  const resolvedCover = resolveMediaUrl(profile.coverImage)
+
   return (
     <div className="mx-auto w-full max-w-[900px] space-y-4">
-      <section className="card overflow-hidden">
+      <section className="overflow-hidden card">
         <div className="relative h-[140px] bg-gradient-to-r from-[#BFE3F1] via-[#8ED0E8] to-[#D9EEF6] sm:h-[180px]">
-          {profile.coverImage ? (
-            <img src={profile.coverImage} alt="Cover" className="h-full w-full object-cover" />
+          {resolvedCover ? (
+            <img src={resolvedCover} alt="Cover" className="object-cover w-full h-full" />
           ) : null}
         </div>
         <div className="relative px-4 pb-5 sm:px-6">
-          <div className="-mt-10 flex flex-wrap items-end gap-3 sm:-mt-12">
+          <div className="flex flex-wrap items-end gap-3 -mt-10 sm:-mt-12">
             <Avatar user={profile} size={92} ring className="!ring-4" />
             <div className="flex flex-wrap gap-2 pb-1 sm:ml-auto">
               {isMe ? (
@@ -158,7 +184,7 @@ export default function Profile() {
                   <Link to="/profile/edit" className="btn-ghost">
                     <Pencil size={15} /> Edit profile
                   </Link>
-                  <Link to={`/u/${me.id}`} className="btn-primary">
+                  <Link to="/profile/edit" className="btn-primary">
                     <Plus size={15} /> Add skills
                   </Link>
                 </>
@@ -205,7 +231,7 @@ export default function Profile() {
               {profile.connectionCount} connections
               {profile.studentId ? ` • ID ${profile.studentId}` : ''}
             </p>
-            <div className="mt-2 flex flex-wrap gap-3 text-xs">
+            <div className="flex flex-wrap gap-3 mt-2 text-xs">
               {profile.githubUrl ? (
                 <a href={profile.githubUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-navy">
                   <Github size={13} /> GitHub
@@ -258,12 +284,12 @@ export default function Profile() {
           {profile.achievements ? (
             <section className="card card-pad">
               <h2 className="section-title">Achievements</h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{profile.achievements}</p>
+              <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-slate-600">{profile.achievements}</p>
             </section>
           ) : null}
 
           <section className="card card-pad">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center justify-between mb-3">
               <h2 className="section-title">Skills</h2>
               {isMe ? (
                 <Link to="/profile/edit" className="link-muted">Manage skills</Link>
@@ -299,7 +325,7 @@ export default function Profile() {
 
           <section className="card card-pad">
             <h2 className="section-title">Education</h2>
-            <div className="mt-3 flex gap-3">
+            <div className="flex gap-3 mt-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3EEDF] text-navy">
                 <GraduationCap size={18} />
               </span>
@@ -349,16 +375,16 @@ export default function Profile() {
         <aside className="space-y-4">
           <section className="card card-pad">
             <h2 className="section-title">Network</h2>
-            <div className="mt-2 flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between mt-2 text-sm">
               <span className="text-slate-500">Connections</span>
               <span className="font-bold text-ink">{profile.connectionCount}</span>
             </div>
-            <div className="mt-1 flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between mt-1 text-sm">
               <span className="text-slate-500">Followers</span>
               <span className="font-bold text-ink">{profile.followerCount}</span>
             </div>
             {!isMe && profile.connected ? (
-              <button type="button" className="btn-ghost mt-3 w-full text-xs" onClick={() => setRemoveOpen(true)}>
+              <button type="button" className="w-full mt-3 text-xs btn-ghost" onClick={() => setRemoveOpen(true)}>
                 <UserRoundX size={14} /> Remove connection
               </button>
             ) : null}
@@ -379,7 +405,7 @@ export default function Profile() {
           ) : (
             <section className="card card-pad">
               <h2 className="section-title">Student status</h2>
-              <p className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+              <p className="flex items-center gap-2 mt-2 text-xs text-slate-600">
                 <GraduationCap size={14} className="text-navy" />
                 {profile.status === 'VERIFIED' ? 'Verified university student' : 'Verification in progress'}
               </p>

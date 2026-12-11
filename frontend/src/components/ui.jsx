@@ -1,6 +1,16 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Loader2, X } from 'lucide-react'
 import { initials } from '../utils/format'
+
+const API_BASE = (import.meta.env.VITE_API_URL || 'https://skillbank-2.onrender.com').replace(/\/+$/, '')
+
+export function resolveMediaUrl(url) {
+  if (!url) return ''
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+    return url
+  }
+  return `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`
+}
 
 const AVATAR_COLORS = [
   'bg-[#DCEBF3] text-[#1E3A8A]',
@@ -11,15 +21,23 @@ const AVATAR_COLORS = [
 ]
 
 export function Avatar({ user, size = 40, className = '', ring = false }) {
+  const [imgFailed, setImgFailed] = useState(false)
   const name = user?.fullName || 'Student'
   const color = AVATAR_COLORS[(name.charCodeAt(0) || 0) % AVATAR_COLORS.length]
   const style = { width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.34)) }
-  if (user?.profilePicture) {
+  const resolvedSrc = resolveMediaUrl(user?.profilePicture)
+
+  useEffect(() => {
+    setImgFailed(false)
+  }, [resolvedSrc])
+
+  if (resolvedSrc && !imgFailed) {
     return (
       <img
-        src={user.profilePicture}
+        src={resolvedSrc}
         alt={name}
         style={style}
+        onError={() => setImgFailed(true)}
         className={`shrink-0 rounded-full object-cover ${ring ? 'ring-2 ring-white' : ''} ${className}`}
       />
     )
@@ -27,7 +45,7 @@ export function Avatar({ user, size = 40, className = '', ring = false }) {
   return (
     <span
       style={style}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${color} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${color} ${ring ? 'ring-2 ring-white' : ''} ${className}`}
       aria-hidden="true"
     >
       {initials(name)}
@@ -58,7 +76,7 @@ export function EmptyState({ icon: Icon, title, description, action }) {
       ) : null}
       <div>
         <h3 className="font-semibold text-ink">{title}</h3>
-        {description ? <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p> : null}
+        {description ? <p className="max-w-sm mt-1 text-sm text-slate-500">{description}</p> : null}
       </div>
       {action}
     </div>
@@ -68,7 +86,7 @@ export function EmptyState({ icon: Icon, title, description, action }) {
 export function ErrorState({ message, onRetry }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <span className="grid h-11 w-11 place-items-center rounded-2xl bg-red-50 text-red-600">
+      <span className="grid text-red-600 h-11 w-11 place-items-center rounded-2xl bg-red-50">
         <AlertTriangle size={20} />
       </span>
       <p className="max-w-md text-sm text-slate-600">{message}</p>
@@ -97,20 +115,20 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 bg-ink/40 sm:items-center sm:p-4">
       <div
         className={`max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${
           wide ? 'sm:max-w-2xl' : 'sm:max-w-md'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h2 className="text-base font-bold text-ink">{title}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-cream" aria-label="Close">
+          <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-500 hover:bg-cream" aria-label="Close">
             <X size={18} />
           </button>
         </div>
         <div className="px-5 py-4">{children}</div>
-        {footer ? <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div> : null}
+        {footer ? <div className="flex justify-end gap-2 px-5 py-3 border-t border-line">{footer}</div> : null}
       </div>
     </div>
   )
@@ -183,8 +201,8 @@ export function Field({ label, error, children, hint }) {
     <label className="block">
       {label ? <span className="field-label">{label}</span> : null}
       {children}
-      {error ? <span className="mt-1 block text-xs text-red-600">{error}</span> : null}
-      {hint ? <span className="mt-1 block text-xs text-slate-400">{hint}</span> : null}
+      {error ? <span className="block mt-1 text-xs text-red-600">{error}</span> : null}
+      {hint ? <span className="block mt-1 text-xs text-slate-400">{hint}</span> : null}
     </label>
   )
 }

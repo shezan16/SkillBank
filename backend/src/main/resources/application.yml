@@ -3,6 +3,10 @@ server:
   port: ${PORT:${SERVER_PORT:8080}}
   # Render terminates TLS at its proxy, so honour X-Forwarded-* headers.
   forward-headers-strategy: framework
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/xml,text/plain,application/javascript,text/css
+    min-response-size: 1024
 
 spring:
   application:
@@ -15,6 +19,22 @@ spring:
       max-request-size: 12MB
   jackson:
     default-property-inclusion: non_null
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 2
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 600000
+      keepalive-time: 120000
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
 
 management:
   endpoints:

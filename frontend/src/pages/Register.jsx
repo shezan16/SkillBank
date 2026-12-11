@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { errorMessage } from '../services/api'
 import { Spinner } from '../components/ui'
+import UniversityAutocomplete from '../components/UniversityAutocomplete'
 
 const initial = {
   fullName: '',
@@ -67,15 +68,15 @@ export default function Register() {
         <Field label="Student ID" error={errors.studentId}>
           <input className="field" value={form.studentId} onChange={update('studentId')} placeholder="2024CS1234" required />
         </Field>
-        <Field label="University" error={errors.university}>
-          <input
-            className="field"
-            value={form.university}
-            onChange={update('university')}
-            placeholder="University of Melbourne"
-            required
-          />
-        </Field>
+        <UniversityAutocomplete
+          label="University"
+          name="university"
+          value={form.university}
+          onChange={(university) => setForm((current) => ({ ...current, university }))}
+          error={errors.university}
+          hint="Search the list, or type your own university name."
+          required
+        />
         <Field label="Department" error={errors.department}>
           <input
             className="field"
