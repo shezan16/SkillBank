@@ -19,7 +19,7 @@ function resolveMediaUrl(url) {
 }
 
 export default function EditProfile() {
-  const { user, refresh, setUser } = useAuth()
+  const { user, setUser } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
   const [form, setForm] = useState(null)
@@ -136,12 +136,14 @@ export default function EditProfile() {
       </div>
 
       <form onSubmit={save} className="overflow-hidden card">
-        <div className="relative h-32 bg-gradient-to-r from-sky/70 to-[#D6EEF7] sm:h-40">
-          {resolvedCover ? <img src={resolvedCover} alt="Cover" className="object-cover w-full h-full" /> : null}
+        <div className="relative z-0 h-32 bg-gradient-to-r from-sky/70 to-[#D6EEF7] sm:h-40">
+          {resolvedCover ? (
+            <img src={resolvedCover} alt="Cover" className="relative z-0 object-cover w-full h-full" />
+          ) : null}
           <button
             type="button"
             onClick={() => coverRef.current?.click()}
-            className="absolute right-3 top-3 flex items-center gap-1.5 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] font-semibold text-ink"
+            className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] font-semibold text-ink"
           >
             {uploading === 'coverImage' ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
             Change cover
@@ -154,9 +156,14 @@ export default function EditProfile() {
             onChange={(event) => upload(event.target.files?.[0], 'coverImage')}
           />
         </div>
-        <div className="px-5 pb-5">
-          <div className="flex items-end gap-3 -mt-9">
-            <Avatar user={{ ...user, profilePicture: resolvedAvatar }} size={80} ring className="!ring-4" />
+        <div className="relative z-10 px-5 pb-5">
+          <div className="relative z-10 flex items-end gap-3 -mt-9">
+            <Avatar
+              user={{ ...user, profilePicture: resolvedAvatar }}
+              size={80}
+              ring
+              className="relative z-10 bg-white !ring-4"
+            />
             <input
               ref={avatarRef}
               type="file"
@@ -166,7 +173,7 @@ export default function EditProfile() {
             />
             <button
               type="button"
-              className="btn-ghost mb-1 px-3 py-1.5 text-xs"
+              className="btn-ghost mb-1 bg-white px-3 py-1.5 text-xs"
               onClick={() => avatarRef.current?.click()}
             >
               {uploading === 'profilePicture' ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />}
