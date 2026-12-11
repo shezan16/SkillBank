@@ -32,6 +32,7 @@ export default function PostCard({ post, onChanged, onRemoved }) {
   const toast = useToast()
   const [liked, setLiked] = useState(post.likedByMe)
   const [likeCount, setLikeCount] = useState(post.likeCount)
+  const [likeBusy, setLikeBusy] = useState(false)
   const [saved, setSaved] = useState(post.saved)
   const [commentCount, setCommentCount] = useState(post.commentCount)
   const [showComments, setShowComments] = useState(false)
@@ -77,12 +78,23 @@ export default function PostCard({ post, onChanged, onRemoved }) {
   }
 
   const like = async () => {
+    // One request at a time, so a double click cannot send two toggles.
+    if (likeBusy) return
+    const nextLiked = !liked
+    setLikeBusy(true)
+    // Optimistic update: show the new state before the server answers.
+    setLiked(nextLiked)
+    setLikeCount((count) => Math.max(0, count + (nextLiked ? 1 : -1)))
     try {
       const { data } = await postApi.like(post.id)
       setLiked(data.liked)
       setLikeCount(data.likeCount)
     } catch (error) {
+      setLiked(!nextLiked)
+      setLikeCount((count) => Math.max(0, count + (nextLiked ? -1 : 1)))
       toast.error(error.response?.data?.message || 'Could not update the like')
+    } finally {
+      setLikeBusy(false)
     }
   }
 
@@ -296,7 +308,7 @@ export default function PostCard({ post, onChanged, onRemoved }) {
       </div>
 
       <div className="grid grid-cols-4 gap-1 border-t border-line px-2 py-1.5">
-        <ActionButton active={liked} icon={ThumbsUp} label="Like" onClick={like} />
+        <LikeButton liked={liked} busy={likeBusy} onClick={like} />
         <ActionButton icon={MessageCircle} label="Comment" onClick={toggleComments} />
         <ActionButton icon={Repeat2} label="Share" onClick={() => setShareOpen(true)} />
         <ActionButton active={saved} icon={Bookmark} label={saved ? 'Saved' : 'Save'} onClick={toggleSave} />
@@ -400,6 +412,38 @@ export default function PostCard({ post, onChanged, onRemoved }) {
         onConfirm={removeComment}
       />
     </article>
+  )
+}
+
+function LikeButton({ liked, busy, onClick }) {
+  const [animation, setAnimation] = useState('')
+  const firstRender = useRef(true)
+
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    setAnimation(liked ? 'like-pop' : 'like-unpop')
+    const timer = setTimeout(() => setAnimation(''), 450)
+    return () => clearTimeout(timer)
+  }, [liked])
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy}
+      aria-pressed={liked}
+      className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors duration-200 hover:bg-cream disabled:cursor-wait ${
+        liked ? 'text-navy' : 'text-slate-600'
+      }`}
+    >
+      <span className={`inline-flex ${animation}`}>
+        <ThumbsUp size={16} fill={liked ? 'currentColor' : 'none'} />
+      </span>
+      {liked ? 'Liked' : 'Like'}
+    </button>
   )
 }
 

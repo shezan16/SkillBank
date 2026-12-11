@@ -91,6 +91,51 @@
   }
 }
 
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.4) rotate(-8deg);
+  }
+  60% {
+    transform: scale(0.92) rotate(4deg);
+  }
+  80% {
+    transform: scale(1.06) rotate(0deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes like-unpop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.7);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.like-pop {
+  animation: like-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.like-unpop {
+  animation: like-unpop 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .like-pop,
+  .like-unpop {
+    animation: none;
+  }
+}
+
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
